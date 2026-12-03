@@ -1,48 +1,25 @@
-# AI Video Production Pipeline
+# Chinese Teaching Video System
 
-Automated production system for creating Chinese teaching short videos (YouTube Shorts format).
+A production toolkit for Mandarin teachers and short-video creators. It turns a lesson topic into an editable project and assembles prepared clips into a vertical teaching video with subtitles and audio. It does not generate source media, create thumbnail images, or upload to YouTube.
 
-## Features
+[中文说明](README_CN.md) · [Production guide](docs/workflow_guide.md)
 
-- **Project Generation**: Python script creates standardized project structures from topic briefs
-- **FFmpeg Pipeline**: Full automation — normalize, auto-edit, burn subtitles, mix audio
-- **Web Console**: Browser-based project management with localStorage persistence
-- **Quality Check**: Automated validation of file integrity, video duration, resolution, and SEO
-- **Brand System**: Fixed character IP (panda teacher) with consistent visual identity
-- **SEO Package**: Auto-generated titles, descriptions, tags, and thumbnails
+## Try the console without rendering
 
-## Quick Start
+Open [`console/index.html`](console/index.html) from a local checkout in a fresh browser profile. Click **Load Demo Project**, then open **Script Engine** to inspect the built-in `谢谢 / Thank You` example. No installation, API key, or media files are required. The demo saves a project in that browser's local storage; use a fresh profile to keep it separate from existing work.
 
-### 1. Generate a New Project
+## Create and render a project
 
-```bash
-python3 scripts/generate_project.py
-```
+1. From the repository root, run `python3 scripts/generate_project.py` and enter the Chinese and English topic. The generator creates an editable project under `projects/`. It rejects an existing project with the same date and English topic instead of overwriting it.
+2. Fill the template placeholders, finish the subtitles, and place the clips named in the edit manifest in the project's `raw_clips/`. Provide the media yourself; the scaffold contains directions for producing it, not the finished clips or thumbnail.
+3. With FFmpeg and ffprobe installed, replace `YOUR_PROJECT` with the generated directory name and run:
 
-Enter the Chinese and English topic at the prompts. An existing project with the
-same date and English topic is rejected without overwriting its files.
+   ```bash
+   bash scripts/full_pipeline.sh YOUR_PROJECT
+   python3 scripts/quality_check.py YOUR_PROJECT
+   ```
 
-### 2. Open the Web Console
-
-```bash
-open console/index.html
-```
-
-### 3. Run the Full Pipeline
-
-```bash
-bash scripts/full_pipeline.sh YOUR_PROJECT
-```
-
-### 4. Quality Check
-
-```bash
-python3 scripts/quality_check.py YOUR_PROJECT
-```
-
-Run these commands from the repository root. Quality checking also accepts
-`projects/YOUR_PROJECT`; empty required files, invalid JSON, and unavailable or
-invalid video metadata fail the check.
+   The pipeline normalizes the clips, cuts the timeline, burns subtitles, mixes audio, and adds the opening and closing clips when available. It writes `projects/YOUR_PROJECT/output/final_YOUR_PROJECT.mp4`. The quality checker fails when required files are empty, JSON is invalid, or the final video metadata is unavailable or invalid. YouTube upload and thumbnail creation are separate manual steps.
 
 ## Project Structure
 
@@ -72,20 +49,19 @@ invalid video metadata fail the check.
 
 ## Docker
 
+The image includes Python, FFmpeg, and CJK fonts. Build it from a clean working copy without unpublished media or credentials; the Dockerfile copies the build context. Override the default command to check an already-rendered project. Replace `YOUR_PROJECT` with the directory name:
+
 ```bash
 docker build -t chinese-video-system .
-docker run chinese-video-system
+docker run --rm --mount type=bind,source="$PWD/projects",target=/app/projects,readonly \
+  chinese-video-system python scripts/quality_check.py YOUR_PROJECT
 ```
 
-## CI/CD
+## Verification
 
-GitHub Actions runs on every push:
-- Python test suite (pytest)
-- Bash syntax validation
-- File integrity checks
+GitHub Actions checks JavaScript and Bash syntax and runs the Node and Python tests on pushes to `main` and pull requests targeting `main`. It does not publish videos.
 
-Local regression checks (Python standard library; FFmpeg audio tests skip if
-FFmpeg or ffprobe is unavailable):
+Local regression checks use Python's standard library and Node's test runner. Audio and editing tests skip if FFmpeg or ffprobe is unavailable:
 
 ```bash
 python3 -m unittest discover -s tests -p test_regressions.py -v
